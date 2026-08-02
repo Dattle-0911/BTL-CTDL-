@@ -1,0 +1,6 @@
+6
+1|Danh sach cong viec BTL CTDL|Phan chia va kiem tra phan Danh sach lien ket doi, Cay AVL, Bang bam DJB2 va Web App|0|5|2026-08-02 03:32|2026-08-02 03:32|1
+2|Ghi chu on tap Cay AVL va Bang Bam|Nghiên cuu cac phep quay trai, quay phai va thuat toan bam DJB2 xu ly chuoi|1|4|2026-08-02 03:32|2026-08-02 03:32|1
+3|Danh sach vat dung da ngoai Tam Dao|Lieu bat, do an nhe, nuoc uong, may anh va bo dung cu y te ca nhan|2|3|2026-08-02 03:32|2026-08-02 03:32|0
+4|Y tuong tich hop AI Search cho Web App|Nghiên cuu Vector Database va Semantic Search cho ung dung ghi chu|3|4|2026-08-02 03:32|2026-08-02 03:32|0
+5|Ke hoach doc sach Clean Code|Doc chuong 3 va chuong 4 ve Ham va Chuc nang sach Clean Code|4|2|2026-08-02 03:32|2026-08-02 03:32|0
