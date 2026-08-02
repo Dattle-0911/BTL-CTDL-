@@ -1,0 +1,10 @@
+# Visual Studio Code settings
+.vscode/
+
+# Executable files
+*.exe
+*.o
+*.obj
+
+# Logs and temporary files
+*.log
