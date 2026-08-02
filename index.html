@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Lý Ghi Chú & Lịch Biểu - Cấu Trúc Dữ Liệu & Giải Thuật</title>
+  <meta name="description" content="Ứng dụng quản lý ghi chú và lịch biểu tích hợp cấu trúc dữ liệu thuần (Danh sách liên kết đôi, Cây AVL, Bảng băm DJB2, Năng xép Undo) và bộ trực quan hóa dữ liệu.">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="app">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">📌</div>
+        <div class="brand-text">
+          <h2>Note & Schedule</h2>
+          <p>CTDL & Giải Thuật</p>
+        </div>
+      </div>
+
+      <nav>
+        <ul class="nav-menu">
+          <li class="nav-item">
+            <button id="nav-btn-dashboard" class="active" onclick="switchTab('dashboard')">
+              <span class="icon">📊</span>
+              <span>Tổng Quan</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button id="nav-btn-notes" onclick="switchTab('notes')">
+              <span class="icon">📝</span>
+              <span>Ghi Chú</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button id="nav-btn-events" onclick="switchTab('events')">
+              <span class="icon">📅</span>
+              <span>Lịch Biểu</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button id="nav-btn-search" onclick="switchTab('search')">
+              <span class="icon">🔍</span>
+              <span>Tìm Kiếm</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button id="nav-btn-visualizer" onclick="switchTab('visualizer')">
+              <span class="icon">🌳</span>
+              <span>Minh Họa CTDL</span>
+            </button>
+          </li>
+          <li class="nav-item">
+            <button id="nav-btn-settings" onclick="switchTab('settings')">
+              <span class="icon">⚙️</span>
+              <span>Cài Đặt</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-theme-toggle" class="btn btn-secondary" onclick="appState.toggleTheme()">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-label">Chế độ Tối</span>
+        </button>
+        <button id="btn-global-undo" class="btn btn-secondary" onclick="appState.doUndo()">
+          <span>↩</span>
+          <span id="undo-count-label">Hoàn tác (0)</span>
+        </button>
+        <button id="btn-export-data" class="btn btn-success" onclick="appState.exportJSON()">
+          <span>💾</span>
+          <span>Xuất File JSON</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="page-header">
+          <h1 id="topbar-title">Tổng Quan Hệ Thống</h1>
+          <p id="topbar-sub">Thống kê dữ liệu thực tế và sự kiện nổi bật</p>
+        </div>
+        <div class="top-actions">
+          <button id="btn-quick-add-note" class="btn btn-primary" onclick="openNoteModal()">
+            <span>➕</span> Thêm Ghi Chú
+          </button>
+          <button id="btn-quick-add-event" class="btn btn-primary" onclick="openEventModal()">
+            <span>➕</span> Thêm Sự Kiện
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-content active">
+        <!-- Stat Cards -->
+        <div class="stats-grid">
+          <div class="stat-card blue">
+            <div class="stat-header">
+              <span>Tổng Ghi Chú</span>
+              <span class="stat-icon">📝</span>
+            </div>
+            <div id="stat-total-notes" class="stat-value">0</div>
+          </div>
+          <div class="stat-card purple">
+            <div class="stat-header">
+              <span>Tổng Sự Kiện</span>
+              <span class="stat-icon">📅</span>
+            </div>
+            <div id="stat-total-events" class="stat-value">0</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-header">
+              <span>Sự Kiện Hôm Nay</span>
+              <span class="stat-icon">⏰</span>
+            </div>
+            <div id="stat-today-events" class="stat-value">0</div>
+          </div>
+          <div class="stat-card amber">
+            <div class="stat-header">
+              <span>Sắp Diễn Ra (7 Ngày)</span>
+              <span class="stat-icon">🔔</span>
+            </div>
+            <div id="stat-upcoming-events" class="stat-value">0</div>
+          </div>
+        </div>
+
+        <!-- Dashboard Content Grid -->
+        <div class="card">
+          <div class="card-title">
+            <span>🔥 Mục Truy Cập Thường Xuyên / Ghi Chú Đã Ghim</span>
+            <button class="btn btn-secondary btn-sm" onclick="switchTab('notes')">Quản lý Ghi chú</button>
+          </div>
+          <div id="dash-pinned-notes-container" class="notes-grid">
+            <!-- Dynamically Rendered Pinned / Frequent Notes -->
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📅 Sự Kiện Nổi Bật Sắp Tới (Thông Báo)</span>
+            <button class="btn btn-secondary btn-sm" onclick="switchTab('events')">Xem tất cả</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tiêu Đề</th>
+                  <th>Ngày</th>
+                  <th>Thời Gian</th>
+                  <th>Địa Điểm</th>
+                  <th>Trạng Thái</th>
+                </tr>
+              </thead>
+              <tbody id="dash-events-tbody">
+                <!-- Dynamically Rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GHI CHÚ (NOTES) -->
+      <section id="tab-notes" class="tab-content">
+        <div class="toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="notes-search-input" placeholder="Tìm kiếm ghi chú theo tiêu đề, nội dung..." oninput="appState.filterNotes()">
+          </div>
+          <div class="filter-group">
+            <select id="notes-filter-category" onchange="appState.filterNotes()">
+              <option value="-1">Tất cả danh mục</option>
+              <option value="0">Công việc</option>
+              <option value="1">Học tập</option>
+              <option value="2">Cá nhân</option>
+              <option value="3">Ý tưởng</option>
+              <option value="4">Khác</option>
+            </select>
+            <select id="notes-sort-select" onchange="appState.sortNotes()">
+              <option value="date">Sắp xếp: Ngày sửa mới nhất</option>
+              <option value="priority">Sắp xếp: Mức độ ưu tiên</option>
+              <option value="title">Sắp xếp: Tiêu đề (A-Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Notes Cards Grid -->
+        <div id="notes-grid-container" class="notes-grid">
+          <!-- Dynamically Rendered -->
+        </div>
+      </section>
+
+      <!-- TAB 3: LỊCH BIỂU (SCHEDULE) -->
+      <section id="tab-events" class="tab-content">
+        <div class="toolbar">
+          <div class="filter-group">
+            <button id="btn-view-day" class="btn btn-secondary btn-sm" onclick="setEventsView('day')">📆 Lịch Ngày</button>
+            <button id="btn-view-week" class="btn btn-secondary btn-sm" onclick="setEventsView('week')">📅 Lịch Tuần (7 Ngày)</button>
+            <button id="btn-view-table" class="btn btn-secondary btn-sm active" onclick="setEventsView('table')">📋 Tất Cả (AVL Tree)</button>
+            <button id="btn-view-calendar" class="btn btn-secondary btn-sm" onclick="setEventsView('calendar')">🗓 Lịch Tháng</button>
+          </div>
+          <div class="filter-group">
+            <select id="events-filter-status" onchange="appState.filterEvents()">
+              <option value="-1">Tất cả trạng thái</option>
+              <option value="0">Chưa bắt đầu</option>
+              <option value="1">Đang thực hiện</option>
+              <option value="2">Đã hoàn thành</option>
+              <option value="3">Đã hủy</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Table View -->
+        <div id="events-table-view" class="card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Ngày & Giờ</th>
+                  <th>Tiêu Đề & Mô Tả</th>
+                  <th>Địa Điểm</th>
+                  <th>Ưu Tiên</th>
+                  <th>Trạng Thái</th>
+                  <th>Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="events-tbody">
+                <!-- Dynamically Rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Calendar Grid View -->
+        <div id="events-calendar-view" class="card" style="display: none;">
+          <div class="card-title">
+            <button class="btn btn-secondary btn-sm" onclick="changeCalendarMonth(-1)">◀ Tháng trước</button>
+            <span id="calendar-month-year-label">Tháng 8 / 2026</span>
+            <button class="btn btn-secondary btn-sm" onclick="changeCalendarMonth(1)">Tháng sau ▶</button>
+          </div>
+          <div id="calendar-grid-container" class="calendar-view">
+            <!-- Dynamically Rendered -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TÌM KIẾM (SEARCH HASH TABLE) -->
+      <section id="tab-search" class="tab-content">
+        <div class="card">
+          <div class="card-title">🔍 Tìm Kiếm Nhanh Bằng Bảng Băm (Hash Table DJB2)</div>
+          <div class="toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="hash-search-input" placeholder="Nhập từ khóa tìm kiếm trong toàn bộ Ghi chú & Lịch biểu..." oninput="appState.performHashSearch()">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Kết Quả Tìm Kiếm Ghi Chú</div>
+          <div id="search-notes-results" class="notes-grid">
+            <!-- Dynamically Rendered -->
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Kết Quả Tìm Kiếm Sự Kiện</div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Ngày & Giờ</th>
+                  <th>Tiêu Đề</th>
+                  <th>Mô Tả</th>
+                  <th>Trạng Thái</th>
+                </tr>
+              </thead>
+              <tbody id="search-events-tbody">
+                <!-- Dynamically Rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: MINH HỌA CẤU TRÚC DỮ LIỆU (DS VISUALIZER) -->
+      <section id="tab-visualizer" class="tab-content">
+        <div class="visualizer-container">
+          <!-- Doubly Linked List Visualizer -->
+          <div class="viz-box">
+            <div class="card-title">
+              <span>🔗 Trực Quan Cấu Trúc: Danh Sách Liên Kết Đôi (Doubly Linked List)</span>
+              <span class="badge badge-work">Quản lý Ghi chú</span>
+            </div>
+            <div class="viz-canvas-wrapper">
+              <svg id="svg-dll-visualizer" class="viz-svg"></svg>
+            </div>
+          </div>
+
+          <!-- AVL Tree Visualizer -->
+          <div class="viz-box">
+            <div class="card-title">
+              <span>🌳 Trực Quan Cấu Trúc: Cây AVL Cân Bằng (Balanced BST)</span>
+              <span class="badge badge-idea">Quản lý Lịch biểu theo thời gian</span>
+            </div>
+            <div class="viz-canvas-wrapper">
+              <svg id="svg-avl-visualizer" class="viz-svg"></svg>
+            </div>
+          </div>
+
+          <!-- Undo Stack Visualizer -->
+          <div class="viz-box">
+            <div class="card-title">
+              <span>📚 Trực Quan Cấu Trúc: Ngăn Xếp Hoàn Tác (Undo Stack)</span>
+              <span class="badge badge-personal">LIFO - Last In First Out</span>
+            </div>
+            <div class="viz-canvas-wrapper">
+              <svg id="svg-stack-visualizer" class="viz-svg"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: CÀI ĐẶT (SETTINGS & FILE STORAGE LOCATION) -->
+      <section id="tab-settings" class="tab-content">
+        <div class="card">
+          <div class="card-title">⚙️ Cài Đặt Hệ Thống & Vị Trí Lưu Tệp Dữ Liệu</div>
+          <div style="display: flex; flex-direction: column; gap: 20px;">
+            <div style="background-color: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+              <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--primary);">📁 Vị Trí Lưu Tệp (File Storage Paths)</h4>
+              <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-sub);">
+                <li><strong>• Thư mục dự án:</strong> <code>d:\CTDLVGT\BTlon\GhiChuLichBieu\</code></li>
+                <li><strong>• File lưu Ghi chú (C++):</strong> <code>ghichu_data.txt</code></li>
+                <li><strong>• File lưu Lịch biểu (C++):</strong> <code>sukien_data.txt</code></li>
+                <li><strong>• Bộ nhớ Web App:</strong> <code>Browser localStorage (app_notes_data, app_events_data)</code></li>
+              </ul>
+            </div>
+
+            <div style="background-color: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+              <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--accent-green);">🌓 Cài Đặt Giao Diện (Theme Settings)</h4>
+              <p style="font-size: 13px; color: var(--text-sub); margin-bottom: 12px;">Chuyển đổi linh hoạt giữa giao diện Tối (Dark Mode) và giao diện Sáng (Light Mode).</p>
+              <button class="btn btn-primary" onclick="appState.toggleTheme()">
+                <span id="settings-theme-icon">🌙</span> <span id="settings-theme-text">Chuyển sang Giao diện Sáng</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: THÊM / SỬA GHI CHÚ -->
+  <div id="modal-note" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-note-title">Thêm Ghi Chú Mới</h3>
+        <button class="close-btn" onclick="closeNoteModal()">✕</button>
+      </div>
+      <form id="form-note" onsubmit="appState.saveNoteForm(event)">
+        <input type="hidden" id="note-id-input" value="">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="note-tieu-de">Tiêu đề ghi chú *</label>
+            <input type="text" id="note-tieu-de" required placeholder="Nhập tiêu đề ghi chú...">
+          </div>
+          <div class="form-group">
+            <label for="note-noi-dung">Nội dung chi tiết *</label>
+            <textarea id="note-noi-dung" rows="4" required placeholder="Nhập nội dung ghi chú..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="note-danh-muc">Danh mục</label>
+              <select id="note-danh-muc">
+                <option value="0">Công việc</option>
+                <option value="1">Học tập</option>
+                <option value="2">Cá nhân</option>
+                <option value="3">Ý tưởng</option>
+                <option value="4">Khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="note-muc-do">Mức độ quan trọng</label>
+              <select id="note-muc-do">
+                <option value="1">1 - Rất thấp</option>
+                <option value="2">2 - Thấp</option>
+                <option value="3" selected>3 - Trung bình</option>
+                <option value="4">4 - Cao</option>
+                <option value="5">5 - Rất cao</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeNoteModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Ghi Chú</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: THÊM / SỬA SỰ KIỆN -->
+  <div id="modal-event" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-event-title">Thêm Sự Kiện Lịch Biểu</h3>
+        <button class="close-btn" onclick="closeEventModal()">✕</button>
+      </div>
+      <form id="form-event" onsubmit="appState.saveEventForm(event)">
+        <input type="hidden" id="event-id-input" value="">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="event-tieu-de">Tiêu đề sự kiện *</label>
+            <input type="text" id="event-tieu-de" required placeholder="Nhập tên sự kiện...">
+          </div>
+          <div class="form-group">
+            <label for="event-mo-ta">Mô tả chi tiết</label>
+            <textarea id="event-mo-ta" rows="2" placeholder="Mô tả công việc, nội dung họp..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="event-ngay">Ngày thực hiện *</label>
+              <input type="date" id="event-ngay" required>
+            </div>
+            <div class="form-group">
+              <label for="event-dia-diem">Địa điểm</label>
+              <input type="text" id="event-dia-diem" placeholder="Phòng B102, Zoom, v.v.">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="event-gio-bd">Giờ bắt đầu *</label>
+              <input type="time" id="event-gio-bd" value="08:00" required>
+            </div>
+            <div class="form-group">
+              <label for="event-gio-kt">Giờ kết thúc *</label>
+              <input type="time" id="event-gio-kt" value="09:30" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="event-uu-tien">Mức độ ưu tiên</label>
+              <select id="event-uu-tien">
+                <option value="1">1 - Thấp</option>
+                <option value="2" selected>2 - Thường</option>
+                <option value="3">3 - Cao</option>
+                <option value="4">4 - Khẩn cấp</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="event-trang-thai">Trạng thái</label>
+              <select id="event-trang-thai">
+                <option value="0">Chưa bắt đầu</option>
+                <option value="1">Đang thực hiện</option>
+                <option value="2">Đã hoàn thành</option>
+                <option value="3">Đã hủy</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeEventModal()">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Sự Kiện</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Application Logic JavaScript -->
+  <script src="app.js"></script>
+</body>
+</html>
